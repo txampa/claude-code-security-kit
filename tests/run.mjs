@@ -106,5 +106,29 @@ total++;
 const bad = spawnSync(process.execPath, [join(hooks, 'pre-bash-safety.mjs')], { input: 'not json', env: { ...process.env, SECURITY_KIT_TEST: '' }, encoding: 'utf8' });
 if (bad.status !== 2) { failed++; console.log('✗ unreadable input must block'); }
 
+// --- tools/fingerprint.mjs: same value → same line whatever it came through; never prints the value
+{
+  const fp = (input, ...args) => spawnSync(process.execPath, [join(hooks, '..', 'tools', 'fingerprint.mjs'), ...args], { input, encoding: 'utf8' });
+  const v = 'demo-value-0123';
+  const base = fp(v).stdout;
+  const cases = [
+    ['pipe from PowerShell (CRLF + BOM)', fp(`﻿${v}\r\n`), r => r.status === 0 && r.stdout === base],
+    ['dotenv, double quotes and a comment', fp(`A=1\nexport DEMO_VAL="${v}" # note\n`, '--key', 'DEMO_VAL'), r => r.stdout === base],
+    ['KEY=value lines, single quotes', fp(`DEMO_VAL='${v}'\n`, '--key', 'DEMO_VAL'), r => r.stdout === base],
+    ['empty value fails', fp('DEMO_VAL=\n', '--key', 'DEMO_VAL'), r => r.status === 1 && /EMPTY/.test(r.stderr)],
+    ['empty clipboard fails', fp('\r\n'), r => r.status === 1],
+    ['whitespace-only clipboard fails', fp(' \r\n'), r => r.status === 1 && /EMPTY/.test(r.stderr)],
+    ['missing key fails', fp('OTHER=1\n', '--key', 'DEMO_VAL'), r => r.status === 1 && /not found/.test(r.stderr)],
+    ['prefix ok', fp(v, '--prefix', 'demo-'), r => r.status === 0 && /prefix=ok/.test(r.stdout)],
+    ['wrong prefix fails', fp(v, '--prefix', 'sk-'), r => r.status === 1 && /MISMATCH/.test(r.stdout)],
+  ];
+  for (const [name, r, ok] of cases) {
+    total++;
+    if (!ok(r) || (r.stdout + r.stderr).includes(v)) { failed++; console.log(`✗ fingerprint: ${name}\n    status ${r.status} stdout ${r.stdout} stderr ${r.stderr}`); }
+  }
+  total++;
+  if (!/^length=15 sha256=[0-9a-f]{8}\n$/.test(base)) { failed++; console.log(`✗ fingerprint output shape: ${base}`); }
+}
+
 console.log(`\n${total - failed}/${total} passed`);
 process.exit(failed ? 1 : 0);

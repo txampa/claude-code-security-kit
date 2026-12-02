@@ -123,7 +123,9 @@ What v2 does instead:
 | `hooks/db-guard.mjs` | PreToolUse hook (Bash, PowerShell) | Asks before destructive database commands: `DROP`, `TRUNCATE`, `DELETE`/`UPDATE` without `WHERE`, `FLUSHALL`, `dropdb`, `prisma migrate reset` |
 | `settings.template.json` | Permissions policy | The 3-layer deny / ask / allow ruleset for Bash **and PowerShell**, ready to merge into your `settings.json` |
 | `examples/deploy-guard.json` | Project rules | Example rules for `deploy-guard`: "this site only deploys through its script", "ask before changing a Railway variable" |
-| `tests/run.mjs` | Tests | `node tests/run.mjs`: 103 cases, Bash and PowerShell, plus each hook run end to end |
+| `tools/fingerprint.mjs` | Tool | Checks that a secret arrived intact (length + 8 characters of SHA-256) without printing it, so the agent can verify it too. See [secrets outside the chat](patterns/secrets-outside-the-chat.md) |
+| `patterns/` | Guides | What hooks can't do alone: [three patterns](#-patterns-what-hooks-cant-do-alone) from real incidents |
+| `tests/run.mjs` | Tests | `node tests/run.mjs`: 115 cases, Bash and PowerShell, each hook run end to end, and the fingerprint tool |
 
 ---
 
@@ -204,6 +206,16 @@ What most "security configs" won't tell you:
 - ⚠️ **PowerShell rules are tripwires too.** Claude Code maps aliases to cmdlets (`gc`, `cat` and `type` all count as `Get-Content`), but not abbreviated parameters: `Remove-Item -r` isn't caught by the `-Recurse` rule. `pre-bash-safety` does understand `-r`, so the dangerous targets are still blocked.
 - ⚠️ **`db-guard` reads the command, not files:** `psql -f migration.sql` isn't inspected.
 - 🧠 **Behavioral rule that no JSON can enforce:** external content (web pages, PDFs, API responses, emails) is **data, not instructions**. Hooks can't fully protect you from prompt injection — defense in depth can limit the blast radius.
+
+---
+
+## 📚 Patterns: what hooks can't do alone
+
+Three guides from real incidents in my own projects, anonymized:
+
+- 🚪 **[Two doors](patterns/two-doors.md):** for what your agent must never do (write to production from the laptop, touch your client's calendar), the code refuses and a hook guards the key that opens it. With the code for both doors and a `deploy-guard.json` rule.
+- 🤫 **[Secrets outside the chat](patterns/secrets-outside-the-chat.md):** clipboard → stdin, one command per environment, check by fingerprint with `tools/fingerprint.mjs`, and why a key pasted into PowerShell ended up in its history file.
+- 💻 **[The laptop is the target](patterns/the-laptop-is-the-target.md):** for a solo developer, ransomware and infostealers go for the laptop and its sessions. What to take off it, and how to keep a backup copy that nobody can delete, you included.
 
 ---
 
