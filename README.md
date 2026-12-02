@@ -248,4 +248,4 @@ The hook exits with code 2, which hard-blocks the tool call and explains why. Cl
 
 Star the repo so more people ship agents safely — and send a PR with patterns for your stack.
 
-Built by [@JeanOnCode](https://x.com/JeanOnCode) · MIT
+Built by [@Txampa](https://x.com/txampa) · MIT
